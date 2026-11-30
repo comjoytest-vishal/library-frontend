@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -17,6 +16,11 @@ import {
 
 import { getStudents } from "../api/studentApi";
 import { getBooks } from "../api/bookApi";
+import {
+    getAllocations,
+    createAllocation,
+    deleteAllocation,
+} from "../api/allocationApi";
 
 /* ------------------------------ Constants ------------------------------ */
 
@@ -88,6 +92,30 @@ const fetchAllPages = async (apiFunction, classId) => {
 
     return [...firstData, ...remainingData];
 };
+
+
+// Fetch saved allocations for a class (not paginated on the backend)
+const fetchAllocations = async (classId) => {
+
+    const response = await getAllocations({ class_id: classId });
+
+    const result = response.data;
+
+    if (!result.status) {
+        throw new Error(result.message || "Failed to fetch allocations");
+    }
+
+    return result.data || [];
+};
+
+
+// Unique key for a student + book pair
+const pairKey = (studentId, bookId) => `${studentId}-${bookId}`;
+
+
+// True when current marks differ from what is saved in the database
+const isDirty = (marks, savedMarks) =>
+    marks.some((mark, i) => mark !== savedMarks[i]);
 
 
 // Student book receiving status
@@ -269,12 +297,14 @@ export default function BookDistribution() {
 
             try {
 
-                // Fetch both APIs simultaneously
-                const [studentData, bookData] = await Promise.all([
+                // Fetch students, books and saved allocations simultaneously
+                const [studentData, bookData, allocationData] = await Promise.all([
 
                     fetchAllPages(getStudents, classInput),
 
                     fetchAllPages(getBooks, classInput),
+
+                    fetchAllocations(classInput),
 
                 ]);
 
@@ -282,13 +312,30 @@ export default function BookDistribution() {
                     return;
                 }
 
-                // Initialize frontend-only marking
-                const initializedStudents = studentData.map((student) => ({
-                    ...student,
-                    marks: Array(bookData.length).fill(false),
-                    dirty: false,
-                    lastUpdated: "Not updated",
-                }));
+                // Fast lookup of saved allocations
+                const allocatedSet = new Set(
+                    allocationData.map((item) =>
+                        pairKey(item.student_id, item.book_id)
+                    )
+                );
+
+                // Initialize marks from the database
+                const initializedStudents = studentData.map((student) => {
+
+                    const marks = bookData.map((book) =>
+                        allocatedSet.has(pairKey(student.id, book.id))
+                    );
+
+                    return {
+                        ...student,
+                        marks,
+                        savedMarks: [...marks], // last state saved in database
+                        dirty: false,
+                        saving: false,
+                        rowError: "",
+                        lastUpdated: "Not updated",
+                    };
+                });
 
                 setStudents(initializedStudents);
                 setBooks(bookData);
@@ -407,46 +454,143 @@ export default function BookDistribution() {
 
         setStudents((prev) =>
 
-            prev.map((student) =>
+            prev.map((student) => {
 
-                student.id === studentId
+                if (student.id !== studentId || student.saving) {
+                    return student;
+                }
 
-                    ? {
-                        ...student,
+                const marks = student.marks.map((mark, i) =>
+                    i === index ? !mark : mark
+                );
 
-                        marks: student.marks.map((mark, i) =>
-                            i === index ? !mark : mark
-                        ),
+                return {
+                    ...student,
+                    marks,
 
-                        dirty: true,
-                    }
+                    // Dirty only while different from the saved state
+                    dirty: isDirty(marks, student.savedMarks),
 
-                    : student
+                    rowError: "",
+                };
 
-            )
+            })
 
         );
 
     };
 
 
-    /* ------------------------------ Update Status ------------------------------ */
+    /* ------------------------------ Update Status (save to API) ------------------------------ */
 
-    const updateStatus = (studentId) => {
+    const updateStatus = async (studentId) => {
+
+        const student = students.find((s) => s.id === studentId);
+
+        if (!student || student.saving || !student.dirty) {
+            return;
+        }
+
+        // Snapshot at the moment of click
+        const snapshotMarks = [...student.marks];
+        const snapshotSaved = [...student.savedMarks];
+
+        // Only send what actually changed
+        const jobs = [];
+
+        books.forEach((book, i) => {
+
+            if (snapshotMarks[i] === snapshotSaved[i]) {
+                return;
+            }
+
+            jobs.push({
+                index: i,
+                allocate: snapshotMarks[i],
+                payload: {
+                    student_id: studentId,
+                    book_id: book.id,
+                },
+            });
+
+        });
+
+        if (jobs.length === 0) {
+            return;
+        }
+
+        setStudents((prev) =>
+            prev.map((s) =>
+                s.id === studentId
+                    ? { ...s, saving: true, rowError: "" }
+                    : s
+            )
+        );
+
+        const results = await Promise.allSettled(
+            jobs.map((job) =>
+                job.allocate
+                    ? createAllocation(job.payload)
+                    : deleteAllocation(job.payload)
+            )
+        );
+
+        const newSaved = [...snapshotSaved];
+
+        let failed = 0;
+        let lastMessage = "";
+
+        results.forEach((result, k) => {
+
+            const job = jobs[k];
+
+            // The backend can answer HTTP 200 with status:false, so read the body
+            const body =
+                result.status === "fulfilled"
+                    ? result.value.data
+                    : result.reason?.response?.data;
+
+            const message = body?.message || "";
+
+            const ok =
+                body?.status === true ||
+                // Already in the wanted state on the server
+                (job.allocate && /already allocated/i.test(message)) ||
+                (!job.allocate && /not found/i.test(message));
+
+            if (ok) {
+                newSaved[job.index] = job.allocate;
+            } else {
+                failed++;
+                lastMessage =
+                    message ||
+                    result.reason?.message ||
+                    "Request failed";
+            }
+
+        });
 
         setStudents((prev) =>
 
-            prev.map((student) =>
+            prev.map((s) =>
 
-                student.id === studentId
+                s.id === studentId
 
                     ? {
-                        ...student,
-                        dirty: false,
-                        lastUpdated: "Today",
+                        ...s,
+                        savedMarks: newSaved,
+                        dirty: isDirty(s.marks, newSaved),
+                        saving: false,
+                        rowError: failed
+                            ? `${failed} change(s) failed: ${lastMessage}`
+                            : "",
+                        lastUpdated:
+                            failed === jobs.length
+                                ? s.lastUpdated
+                                : "Today",
                     }
 
-                    : student
+                    : s
 
             )
 
@@ -535,24 +679,24 @@ export default function BookDistribution() {
                                     Select Class
                                 </span>
 
-                               <select
-    value={classInput}
-    onChange={(e) => {
-        setClassInput(e.target.value);
-        setSearchInput("");
-        setApplied("");
-        setPage(1);
-    }}
-    className="w-full appearance-none rounded-md border border-slate-300 bg-white px-3 py-2 pr-9 text-sm focus:border-emerald-700 focus:outline-none focus:ring-1 focus:ring-emerald-700"
->
-    <option value="">Select Class</option>
+                                <select
+                                    value={classInput}
+                                    onChange={(e) => {
+                                        setClassInput(e.target.value);
+                                        setSearchInput("");
+                                        setApplied("");
+                                        setPage(1);
+                                    }}
+                                    className="w-full appearance-none rounded-md border border-slate-300 bg-white px-3 py-2 pr-9 text-sm focus:border-emerald-700 focus:outline-none focus:ring-1 focus:ring-emerald-700"
+                                >
+                                    <option value="">Select Class</option>
 
-    {CLASSES.map((cls) => (
-        <option key={cls.id} value={cls.id}>
-            {cls.name}
-        </option>
-    ))}
-</select>
+                                    {CLASSES.map((cls) => (
+                                        <option key={cls.id} value={cls.id}>
+                                            {cls.name}
+                                        </option>
+                                    ))}
+                                </select>
 
                                 <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
 
@@ -744,9 +888,9 @@ export default function BookDistribution() {
                                                         {student.name}
                                                     </h3>
 
-                                                <p className="text-sm text-slate-500">
-    Class {CLASSES.find((cls) => cls.id === Number(classInput))?.name} • Roll: {pad(student.roll)}
-</p>
+                                                    <p className="text-sm text-slate-500">
+                                                        Class {CLASSES.find((cls) => cls.id === Number(classInput))?.name} • Roll: {pad(student.roll)}
+                                                    </p>
 
                                                 </div>
 
@@ -782,10 +926,11 @@ export default function BookDistribution() {
                                                                     id={inputId}
                                                                     type="checkbox"
                                                                     checked={received}
+                                                                    disabled={student.saving}
                                                                     onChange={() =>
                                                                         toggleSubject(student.id, index)
                                                                     }
-                                                                    className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-emerald-800"
+                                                                    className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                                                                 />
 
                                                                 <span className="min-w-0 break-words">
@@ -844,16 +989,35 @@ export default function BookDistribution() {
                                             )}
 
 
+                                            {/* Save error for this student */}
+
+                                            {student.rowError && (
+
+                                                <p className="mt-3 flex items-start gap-1.5 text-xs text-red-700">
+
+                                                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+
+                                                    <span>{student.rowError}</span>
+
+                                                </p>
+
+                                            )}
+
+
                                             {/* Update Status */}
 
                                             <div className="mt-auto flex items-center justify-between gap-2 pt-3">
 
                                                 <button
                                                     onClick={() => updateStatus(student.id)}
-                                                    disabled={!student.dirty}
-                                                    className="rounded-md bg-emerald-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 transition"
+                                                    disabled={!student.dirty || student.saving}
+                                                    className="inline-flex items-center gap-1.5 rounded-md bg-emerald-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 transition"
                                                 >
-                                                    Update Status
+                                                    {student.saving && (
+                                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                    )}
+
+                                                    {student.saving ? "Saving..." : "Update Status"}
                                                 </button>
 
 
