@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ArrowLeft,
 } from "lucide-react";
 
 import { getBooks } from "../api/bookApi";
@@ -412,6 +413,14 @@ export default function BookStock() {
           </div>
 
           <div className="flex flex-wrap gap-3">
+
+            <button
+              onClick={() => navigate("/dashboard")}
+              className="inline-flex items-center gap-2 rounded-md bg-emerald-900 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 transition"
+            >
+               <ArrowLeft size={20} />
+      Back to Dashboard
+            </button>
 
             <button
               onClick={() => navigate("/book-entry")}
@@ -827,12 +836,7 @@ export default function BookStock() {
 
       </main>
 
-      {/* Footer */}
-
-      <footer className="border-t border-slate-200 bg-white py-3 text-center text-xs text-slate-600">
-        © 2026 Muhammadiya Mission • Munshirhat, Howrah • Book Library Admin Portal
-      </footer>
-
+     
     </div>
   );
 }

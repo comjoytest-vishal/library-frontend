@@ -24,9 +24,8 @@ import {
 
 const NAV_ITEMS = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-  { label: "Digital Book Library", to: "/digital-library", icon: BookOpen },
-  { label: "Book Entry (Add Book)", to: "/book-entry", icon: SquarePen },
-  { label: "Student Entry (Add Student)", to: "/student-entry", icon: Users },
+  { label: "Book Entry", to: "/book-entry", icon: SquarePen },
+  { label: "Student Entry", to: "/student-entry", icon: Users },
   { label: "View Student Records", to: "/student-records", icon: FileText },
   { label: "View Book Records", to: "/book-records", icon: Book },
   { label: "Book Stock Inventory", to: "/book-stock", icon: Package },
@@ -423,9 +422,7 @@ export default function Dashboard() {
           </section>
         </main>
 
-        <footer className="border-t border-slate-200 bg-white py-3 text-center text-xs text-slate-600">
-          © 2026 Muhammadiya Mission • Munshirhat, Howrah • Admin Portal • System Version 2.1.4
-        </footer>
+       
       </div>
     </div>
   );

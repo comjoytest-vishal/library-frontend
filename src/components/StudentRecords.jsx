@@ -17,6 +17,7 @@ import {
   XCircle,
   CircleUser,
   SquarePen,
+  ArrowLeft,
 } from "lucide-react";
 
 import { getStudents } from "../api/studentApi";
@@ -316,6 +317,8 @@ export default function StudentRecords() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -329,6 +332,13 @@ export default function StudentRecords() {
           </div>
 
           <div className="flex flex-wrap gap-3">
+            <button
+              onClick={() => navigate("/dashboard")}
+              className="inline-flex items-center gap-2 rounded-md bg-emerald-900 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 transition"
+            >
+               <ArrowLeft size={20} />
+               Back to Dashboard
+            </button>
             <button
               onClick={() => navigate("/student-entry")}
               className="inline-flex items-center gap-2 rounded-md bg-emerald-900 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 transition"
@@ -498,20 +508,11 @@ export default function StudentRecords() {
                       </span>
                     </p>
 
-                    <p className="flex items-center gap-2 text-slate-500">
-                      <XCircle className="h-4 w-4 shrink-0" />
-                      Status not available
-                    </p>
+                    
                   </div>
 
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <button
-                      onClick={() => alert(`View profile: ${s.name}`)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1 text-xs text-slate-700 hover:bg-slate-100 transition"
-                    >
-                      <CircleUser className="h-3.5 w-3.5" />
-                      View Profile
-                    </button>
+                    
 
                     <button
                       onClick={() => alert(`Edit record: ${s.name}`)}
@@ -582,9 +583,7 @@ export default function StudentRecords() {
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-3 text-center text-xs text-slate-600">
-        © 2026 Muhammadiya Mission • Munshirhat, Howrah • Student Admin Portal
-      </footer>
+      
     </div>
   );
 }

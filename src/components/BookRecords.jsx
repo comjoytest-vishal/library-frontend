@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ArrowLeft,
 } from "lucide-react";
 
 import { getBooks } from "../api/bookApi";
@@ -316,12 +317,19 @@ const badgeText =
 
           <div className="flex flex-wrap gap-3">
             <button
+              onClick={() => navigate("/dashboard")}
+              className="inline-flex items-center gap-2 rounded-md bg-emerald-900 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 transition"
+            >
+               <ArrowLeft size={20} />
+      Back to Dashboard
+            </button>
+
+             <button
               onClick={() => navigate("/book-entry")}
               className="inline-flex items-center gap-2 rounded-md bg-emerald-900 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 transition"
             >
               <Plus className="h-4 w-4" /> Add New Book
             </button>
-
             <button
               onClick={handleExport}
               disabled={loading || totalBooks === 0}
@@ -480,12 +488,7 @@ const badgeText =
                         <Pencil className="h-4 w-4" /> Edit
                       </button>
 
-                      <button
-                        onClick={() => alert(`Details: ${book.title}`)}
-                        className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 transition"
-                      >
-                        <Eye className="h-4 w-4" /> View Details
-                      </button>
+                      
                     </div>
 
                   </div>

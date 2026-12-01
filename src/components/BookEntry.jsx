@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   BookOpen,
@@ -9,11 +8,14 @@ import {
   Loader2,
   CheckCircle,
   AlertCircle,
+  ArrowLeft,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 import { createBook } from "../api/bookApi";
 
 function BookEntry() {
+  const navigate = useNavigate();
 
   // Form state
   const [formData, setFormData] = useState({
@@ -141,6 +143,18 @@ function BookEntry() {
 
       {/* Main Card */}
       <div className="w-full max-w-xl bg-white rounded-2xl shadow-xl px-5 py-7 sm:px-7 sm:py-6">
+
+        {/* Back Button (top-left inside card) */}
+        <div className="mb-3 -ml-2">
+          <button
+            type="button"
+            onClick={() => navigate("/dashboard")}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-[#064b38] font-semibold text-sm sm:text-base hover:bg-green-50 transition-colors"
+          >
+            <ArrowLeft size={20} />
+            Back to Dashboard
+          </button>
+        </div>
 
         {/* Header */}
         <div className="text-center mb-7">
@@ -360,7 +374,7 @@ function BookEntry() {
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 h-11 rounded-lg bg-[#07543e] hover:bg-[#063e2f] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm sm:text-base transition-colors flex items-center justify-center gap-2"
+              className="w-full sm:w-auto sm:flex-1 h-11 rounded-lg bg-[#07543e] hover:bg-[#063e2f] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm sm:text-base transition-colors flex items-center justify-center gap-2"
             >
 
               {loading ? (
@@ -378,7 +392,7 @@ function BookEntry() {
               type="button"
               disabled={loading}
               onClick={() => window.history.back()}
-              className="h-11 px-5 rounded-lg border border-gray-300 bg-white hover:bg-gray-100 text-gray-900 font-semibold text-sm sm:text-base transition-colors"
+              className="w-full sm:w-auto h-11 px-5 rounded-lg border border-gray-300 bg-white hover:bg-gray-100 text-gray-900 font-semibold text-sm sm:text-base transition-colors"
             >
               Cancel
             </button>
