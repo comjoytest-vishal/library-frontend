@@ -1,6 +1,6 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { getCurrentUser } from "../api/authApi";
+import { getCurrentUser, logoutUser } from "../api/authApi";
 
 // Create authentication context
 const AuthContext = createContext(null);
@@ -29,6 +29,20 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    // Logout user
+    const logout = async () => {
+
+        try {
+
+            await logoutUser();
+
+        } finally {
+
+            // Clear user from React state
+            setUser(null);
+        }
+    };
+
     // Check authentication when application loads
     useEffect(() => {
         checkAuth();
@@ -38,7 +52,8 @@ export const AuthProvider = ({ children }) => {
         user,
         isAuthenticated: Boolean(user),
         isLoading,
-        checkAuth
+        checkAuth,
+        logout
     };
 
     return (

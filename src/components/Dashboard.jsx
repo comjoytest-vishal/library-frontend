@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate, Link, NavLink } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import {
   LayoutDashboard,
   BookOpen,
@@ -169,9 +170,21 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const handleLogout = () => {
-    // TODO: clear your real auth data here (token / session) before redirecting
-    navigate("/login");
+  const { logout } = useAuth();
+
+  const handleLogout = async () => {
+
+    try {
+
+        await logout();
+
+        navigate("/login", { replace: true });
+
+    } catch (error) {
+
+        console.error("Logout failed:", error);
+
+    }
   };
 
   const linkClass = ({ isActive }) =>
